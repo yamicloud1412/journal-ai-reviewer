@@ -86,7 +86,7 @@
         </div>
         <div class="col" style="max-width: 240px;">
           <label for="maxPara">Paragraph Limit (0 = all)</label>
-          <input type="number" id="maxPara" value="5" min="0" />
+          <input type="number" id="maxPara" value="0" min="0" />
         </div>
       </div>
 
@@ -123,7 +123,12 @@
         initials: "RA",
         model: "openai/gpt-oss-20b",
         prompt:
-          'You are a technical copyeditor for a scholarly journal. Check the paragraph strictly against these journal guidelines:\n"{GUIDELINES}"\nProvide 1-2 brief, concrete technical comments in English (max 40 words). If everything complies, reply strictly with: OK.'
+          'You are a technical copyeditor for a scholarly journal. Thoroughly check the paragraph against these journal guidelines:\n"{GUIDELINES}"\n' +
+          'Identify ALL technical, formatting, citation, structural, or guideline issues without restricting the length or number of points. ' +
+          'For every issue found, clearly state:\n' +
+          '- Issue: what is wrong or missing.\n' +
+          '- Recommendation: specific, actionable steps or a corrected example to fix it.\n' +
+          'Write in clear academic English. If the paragraph fully complies with no issues, reply strictly with: OK.'
       },
       {
         key: "B",
@@ -131,7 +136,11 @@
         initials: "RB",
         model: "openai/gpt-oss-120b",
         prompt:
-          'You are an expert peer reviewer. Evaluate the argument strength, methodological rigor, or analytical depth of the following paragraph (consider these guidelines: "{GUIDELINES}"). Provide 1-2 concise, constructive critiques in English (max 50 words). If there are no substantive issues, reply strictly with: OK.'
+          'You are an expert scholarly peer reviewer. Thoroughly evaluate the argument strength, methodological rigor, evidence, theoretical grounding, and analytical depth of the following paragraph (consider these guidelines: "{GUIDELINES}"). ' +
+          'Do not restrict the length or number of points. For every substantive issue found, clearly state:\n' +
+          '- Issue: what is weak, unclear, unsupported, or missing.\n' +
+          '- Recommendation: concrete, actionable advice on how to strengthen the argument, evidence, or methodology.\n' +
+          'Write in constructive academic English. If there are no substantive issues, reply strictly with: OK.'
       },
       {
         key: "C",
@@ -139,7 +148,11 @@
         initials: "RC",
         model: "qwen/qwen3.8-27b",
         prompt:
-          'You are a professional academic language editor. Identify wordy sentences, typos, grammatical issues, or informal phrasing in the following paragraph and suggest concise revisions in English (max 40 words). If the writing is already polished, reply strictly with: OK.'
+          'You are a professional academic language editor. Thoroughly check the paragraph for grammar, spelling, punctuation, wordiness, awkward phrasing, and tone issues. ' +
+          'Do not restrict the length or number of points. For every issue found, clearly state:\n' +
+          '- Issue: quote or identify the exact problematic phrase/sentence and explain why.\n' +
+          '- Recommendation: provide a polished, ready-to-use revised phrasing.\n' +
+          'Write in clear academic English. If the writing is already publication-ready, reply strictly with: OK.'
       }
     ];
 
@@ -175,8 +188,7 @@
           { role: "system", content: systemPrompt },
           { role: "user", content: userText }
         ],
-        temperature: 0.2,
-        max_tokens: 250
+        temperature: 0.2
       };
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -191,7 +203,8 @@
 
         if (res.ok) {
           const data = await res.json();
-          return { ok: true, text: data.choices[0].message.content.trim() };
+          const content = (data.choices[0].message.content || "").trim();
+          return { ok: true, text: content };
         }
         if (res.status === 429 && attempt < maxRetries) {
           addLog(`Rate limit (429), menunggu 8 detik sebelum mencoba ulang...`);
@@ -243,7 +256,7 @@
       for (const [pIdxStr, commentText] of Object.entries(commentsMap)) {
         const pIdx = parseInt(pIdxStr, 10);
         const p = paragraphs[pIdx];
-        if (!p) continue;
+        if (!p || !commentText.trim()) continue;
 
         const cid = String(nextId++);
 
@@ -256,7 +269,7 @@
         const cp = commentsXml.createElementNS(W_NS, "w:p");
         const cr = commentsXml.createElementNS(W_NS, "w:r");
         const ct = commentsXml.createElementNS(W_NS, "w:t");
-        ct.textContent = commentText;
+        ct.textContent = commentText.trim();
         cr.appendChild(ct);
         cp.appendChild(cr);
         cElem.appendChild(cp);
@@ -381,8 +394,9 @@
             const res = await callGroq(apiKey, r.model, sysPrompt, para.text);
 
             if (res.ok) {
-              if (res.text.toUpperCase() !== "OK") {
-                commentsByRev[r.key][para.idx] = res.text;
+              const cleanText = res.text.trim();
+              if (cleanText && cleanText.toUpperCase() !== "OK") {
+                commentsByRev[r.key][para.idx] = cleanText;
                 addLog(`[${r.key}] Para #${para.idx + 1}: Komentar ditambahkan`);
               } else {
                 addLog(`[${r.key}] Para #${para.idx + 1}: OK (dilewati)`);
