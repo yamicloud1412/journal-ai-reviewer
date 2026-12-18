@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Journal AI Reviewer — 3 Perspectives</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --navy: #0f2342;
+      --navy-light: #1b365d;
+      --gold: #c9a227;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 28px 16px; }
+    .container { max-width: 840px; margin: 0 auto; }
+    .header {
+      background: var(--navy); color: #fff; padding: 22px 26px;
+      border-radius: 12px; border-bottom: 4px solid var(--gold); margin-bottom: 18px;
+    }
+    .header h1 { margin: 0 0 6px; font-size: 22px; }
+    .header p { margin: 0; font-size: 13px; color: #dbe4f0; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 12px; padding: 22px; margin-bottom: 16px;
+      box-shadow: 0 2px 6px rgba(15, 35, 66, 0.04);
+    }
+    label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; color: var(--navy); }
+    input[type="file"], input[type="number"], input[type="password"], textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+      border-radius: 8px; margin-bottom: 14px; background: #fff; font-size: 13px;
+    }
+    textarea { resize: vertical; min-height: 76px; }
+    .hint { font-size: 12px; color: var(--muted); margin: -10px 0 14px; }
+    .row { display: flex; gap: 16px; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 220px; }
+    .btn {
+      background: var(--navy); color: #fff; border: none; padding: 12px 22px;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    .btn:hover { background: var(--navy-light); }
+    .btn:disabled { background: #9ca3af; cursor: not-allowed; }
+    .btn-gold {
+      background: var(--gold); color: #111827; text-decoration: none;
+      display: inline-block; padding: 9px 14px; border-radius: 6px;
+      font-weight: 600; font-size: 13px; border: none; cursor: pointer;
+    }
+    .progress-wrap { background: #e5e7eb; height: 10px; border-radius: 99px; overflow: hidden; margin: 12px 0; }
+    .progress-bar { background: var(--gold); height: 100%; width: 0%; transition: width 0.3s; }
+    .status { font-size: 13px; color: var(--muted); }
+    .log {
+      background: #0f172a; color: #e2e8f0; font-family: monospace; font-size: 12px;
+      padding: 12px; border-radius: 8px; max-height: 200px; overflow-y: auto; margin-top: 12px;
+    }
+    .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    .result-item {
+      border: 1px solid var(--border); border-top: 3px solid var(--navy);
+      border-radius: 8px; padding: 14px; background: #fafbfd;
+    }
+    .result-item h3 { margin: 0 0 4px; font-size: 14px; color: var(--navy); }
+    .badge { font-size: 12px; color: var(--muted); margin-bottom: 10px; display: block; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Journal AI Reviewer — 3 Perspectives</h1>
+      <p>Browser-Based · Generates 3 Word (.docx) Files with Native Anchored Comment Bubbles (Reviewer A, B, C)</p>
+    </div>
+
+    <div class="card">
+      <label for="apiKey">1. Groq API Key (saved locally in your browser)</label>
+      <input type="password" id="apiKey" placeholder="gsk_..." />
+      <div class="hint">Disimpan lokal di browser (localStorage), cukup isi sekali dan tidak dikirim ke server lain.</div>
+
+      <div class="row">
+        <div class="col">
+          <label for="docxFile">2. Select Manuscript (.docx)</label>
+          <input type="file" id="docxFile" accept=".docx" />
+        </div>
+        <div class="col" style="max-width: 240px;">
+          <label for="maxPara">Paragraph Limit (0 = all)</label>
+          <input type="number" id="maxPara" value="5" min="0" />
+        </div>
+      </div>
+
+      <label for="guidelinesInput">3. Journal Guidelines / Scope (Optional)</label>
+      <textarea id="guidelinesInput" placeholder="Tempel aturan struktur, gaya sitasi (APA 7th / Chicago), atau ruang lingkup jurnal..."></textarea>
+
+      <button id="startBtn" class="btn" onclick="startReview()">Start 3-Perspective Review</button>
+    </div>
+
+    <div id="progressCard" class="card hidden">
+      <strong style="color: var(--navy);">Processing Progress</strong>
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+      <div id="statusText" class="status">Preparing...</div>
+      <div id="logBox" class="log"></div>
+    </div>
+
+    <div id="resultCard" class="card hidden">
+      <strong style="color: var(--navy);">Review Results Ready (Native Word Comments)</strong>
+      <p class="status" style="margin: 4px 0 0;">Klik masing-masing tombol untuk mengunduh file .docx dan membukanya di Microsoft Word.</p>
+      <div id="resultGrid" class="result-grid"></div>
+    </div>
+  </div>
+
+  <script>
+    const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types";
+    const COMMENT_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
+
+    const REVIEWERS = [
+      {
+        key: "A",
+        author: "Reviewer A",
+        initials: "RA",
+        model: "openai/gpt-oss-20b",
+        prompt:
+          'You are a technical copyeditor for a scholarly journal. Check the paragraph strictly against these journal guidelines:\n"{GUIDELINES}"\nProvide 1-2 brief, concrete technical comments in English (max 40 words). If everything complies, reply strictly with: OK.'
+      },
+      {
+        key: "B",
+        author: "Reviewer B",
+        initials: "RB",
+        model: "openai/gpt-oss-120b",
+        prompt:
+          'You are an expert peer reviewer. Evaluate the argument strength, methodological rigor, or analytical depth of the following paragraph (consider these guidelines: "{GUIDELINES}"). Provide 1-2 concise, constructive critiques in English (max 50 words). If there are no substantive issues, reply strictly with: OK.'
+      },
+      {
+        key: "C",
+        author: "Reviewer C",
+        initials: "RC",
+        model: "qwen/qwen3.8-27b",
+        prompt:
+          'You are a professional academic language editor. Identify wordy sentences, typos, grammatical issues, or informal phrasing in the following paragraph and suggest concise revisions in English (max 40 words). If the writing is already polished, reply strictly with: OK.'
+      }
+    ];
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedKey = localStorage.getItem("jar_groq_api_key");
+      if (savedKey) document.getElementById("apiKey").value = savedKey;
+      const savedGuide = localStorage.getItem("jar_guidelines");
+      if (savedGuide) document.getElementById("guidelinesInput").value = savedGuide;
+    });
+
+    function addLog(msg) {
+      const box = document.getElementById("logBox");
+      box.innerHTML += `[${new Date().toLocaleTimeString()}] ${msg}<br>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function getParagraphText(pNode) {
+      const tNodes = pNode.getElementsByTagNameNS(W_NS, "t");
+      let text = "";
+      for (let i = 0; i < tNodes.length; i++) {
+        text += tNodes[i].textContent || "";
+      }
+      return text.trim();
+    }
+
+    async function callGroq(apiKey, model, systemPrompt, userText, maxRetries = 2) {
+      const url = "https://api.groq.com/openai/v1/chat/completions";
+      const payload = {
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userText }
+        ],
+        temperature: 0.2,
+        max_tokens: 250
+      };
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const res = await fetch(url, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+          const data = await res.json();
+          return { ok: true, text: data.choices[0].message.content.trim() };
+        }
+        if (res.status === 429 && attempt < maxRetries) {
+          addLog(`Rate limit (429), menunggu 8 detik sebelum mencoba ulang...`);
+          await sleep(8000);
+          continue;
+        }
+        const errText = await res.text();
+        return { ok: false, message: `HTTP ${res.status}: ${errText.slice(0, 100)}` };
+      }
+      return { ok: false, message: "Batas percobaan ulang (429) habis." };
+    }
+
+    async function buildCommentedDocx(originalArrayBuffer, commentsMap, author, initials) {
+      const zip = await JSZip.loadAsync(originalArrayBuffer);
+      const parser = new DOMParser();
+      const serializer = new XMLSerializer();
+      const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+
+      const docXmlStr = await zip.file("word/document.xml").async("string");
+      const ctXmlStr = await zip.file("[Content_Types].xml").async("string");
+      const relsXmlStr = await zip.file("word/_rels/document.xml.rels").async("string");
+
+      const docXml = parser.parseFromString(docXmlStr, "application/xml");
+      const ctXml = parser.parseFromString(ctXmlStr, "application/xml");
+      const relsXml = parser.parseFromString(relsXmlStr, "application/xml");
+
+      let commentsXml;
+      let nextId = 0;
+      if (zip.file("word/comments.xml")) {
+        const existingCommentsStr = await zip.file("word/comments.xml").async("string");
+        commentsXml = parser.parseFromString(existingCommentsStr, "application/xml");
+        const existing = commentsXml.getElementsByTagNameNS(W_NS, "comment");
+        for (let i = 0; i < existing.length; i++) {
+          const idVal = parseInt(existing[i].getAttributeNS(W_NS, "id") || existing[i].getAttribute("w:id"), 10);
+          if (!isNaN(idVal) && idVal >= nextId) nextId = idVal + 1;
+        }
+      } else {
+        commentsXml = parser.parseFromString(
+          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:comments xmlns:w="${W_NS}"></w:comments>`,
+          "application/xml"
+        );
+      }
+
+      const body = docXml.getElementsByTagNameNS(W_NS, "body")[0];
+      const paragraphs = Array.from(body.childNodes).filter(
+        n => n.nodeType === 1 && n.localName === "p" && n.namespaceURI === W_NS
+      );
+
+      for (const [pIdxStr, commentText] of Object.entries(commentsMap)) {
+        const pIdx = parseInt(pIdxStr, 10);
+        const p = paragraphs[pIdx];
+        if (!p) continue;
+
+        const cid = String(nextId++);
+
+        const cElem = commentsXml.createElementNS(W_NS, "w:comment");
+        cElem.setAttribute("w:id", cid);
+        cElem.setAttribute("w:author", author);
+        cElem.setAttribute("w:date", nowIso);
+        cElem.setAttribute("w:initials", initials);
+
+        const cp = commentsXml.createElementNS(W_NS, "w:p");
+        const cr = commentsXml.createElementNS(W_NS, "w:r");
+        const ct = commentsXml.createElementNS(W_NS, "w:t");
+        ct.textContent = commentText;
+        cr.appendChild(ct);
+        cp.appendChild(cr);
+        cElem.appendChild(cp);
+        commentsXml.documentElement.appendChild(cElem);
+
+        const rangeStart = docXml.createElementNS(W_NS, "w:commentRangeStart");
+        rangeStart.setAttribute("w:id", cid);
+        const rangeEnd = docXml.createElementNS(W_NS, "w:commentRangeEnd");
+        rangeEnd.setAttribute("w:id", cid);
+        const refRun = docXml.createElementNS(W_NS, "w:r");
+        const ref = docXml.createElementNS(W_NS, "w:commentReference");
+        ref.setAttribute("w:id", cid);
+        refRun.appendChild(ref);
+
+        p.insertBefore(rangeStart, p.firstChild);
+        p.appendChild(rangeEnd);
+        p.appendChild(refRun);
+      }
+
+      const overrides = ctXml.getElementsByTagNameNS(CT_NS, "Override");
+      let hasCt = false;
+      for (let i = 0; i < overrides.length; i++) {
+        if (overrides[i].getAttribute("PartName") === "/word/comments.xml") {
+          hasCt = true;
+          break;
+        }
+      }
+      if (!hasCt) {
+        const ov = ctXml.createElementNS(CT_NS, "Override");
+        ov.setAttribute("PartName", "/word/comments.xml");
+        ov.setAttribute("ContentType", "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml");
+        ctXml.documentElement.appendChild(ov);
+      }
+
+      const rels = relsXml.getElementsByTagNameNS(REL_NS, "Relationship");
+      let hasRel = false;
+      const usedIds = new Set();
+      for (let i = 0; i < rels.length; i++) {
+        usedIds.add(rels[i].getAttribute("Id"));
+        if (rels[i].getAttribute("Type") === COMMENT_REL_TYPE) hasRel = true;
+      }
+      if (!hasRel) {
+        let ridNum = 1;
+        while (usedIds.has(`rId${ridNum}`)) ridNum++;
+        const rel = relsXml.createElementNS(REL_NS, "Relationship");
+        rel.setAttribute("Id", `rId${ridNum}`);
+        rel.setAttribute("Type", COMMENT_REL_TYPE);
+        rel.setAttribute("Target", "comments.xml");
+        relsXml.documentElement.appendChild(rel);
+      }
+
+      zip.file("word/document.xml", serializer.serializeToString(docXml));
+      zip.file("word/comments.xml", serializer.serializeToString(commentsXml));
+      zip.file("[Content_Types].xml", serializer.serializeToString(ctXml));
+      zip.file("word/_rels/document.xml.rels", serializer.serializeToString(relsXml));
+
+      return await zip.generateAsync({ type: "blob" });
+    }
+
+    async function startReview() {
+      const apiKey = document.getElementById("apiKey").value.trim();
+      const fileInput = document.getElementById("docxFile");
+      const maxPara = parseInt(document.getElementById("maxPara").value || "0", 10);
+      const rawGuidelines = document.getElementById("guidelinesInput").value.trim();
+      const guidelines =
+        rawGuidelines ||
+        "Standard IMRaD scholarly journal guidelines, formal academic writing, clear citations, and rigorous methodology.";
+
+      if (!apiKey) {
+        alert("Masukkan Groq API Key terlebih dahulu.");
+        return;
+      }
+      if (!fileInput.files.length) {
+        alert("Pilih file naskah (.docx) terlebih dahulu.");
+        return;
+      }
+
+      localStorage.setItem("jar_groq_api_key", apiKey);
+      localStorage.setItem("jar_guidelines", rawGuidelines);
+
+      const file = fileInput.files[0];
+      const baseName = file.name.replace(/\.docx$/i, "");
+      const startBtn = document.getElementById("startBtn");
+      startBtn.disabled = true;
+
+      document.getElementById("progressCard").classList.remove("hidden");
+      document.getElementById("resultCard").classList.add("hidden");
+      document.getElementById("logBox").innerHTML = "";
+      document.getElementById("progressBar").style.width = "5%";
+
+      try {
+        document.getElementById("statusText").innerText = "Membaca file .docx...";
+        const arrayBuffer = await file.arrayBuffer();
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const docXmlStr = await zip.file("word/document.xml").async("string");
+        const docXml = new DOMParser().parseFromString(docXmlStr, "application/xml");
+        const body = docXml.getElementsByTagNameNS(W_NS, "body")[0];
+        const paragraphs = Array.from(body.childNodes).filter(
+          n => n.nodeType === 1 && n.localName === "p" && n.namespaceURI === W_NS
+        );
+
+        let targetParas = [];
+        paragraphs.forEach((p, idx) => {
+          const text = getParagraphText(p);
+          if (text.split(/\s+/).filter(Boolean).length >= 20) {
+            targetParas.push({ idx, text });
+          }
+        });
+
+        if (maxPara > 0) targetParas = targetParas.slice(0, maxPara);
+        addLog(`Ditemukan ${targetParas.length} paragraf isi untuk direview.`);
+
+        const commentsByRev = { A: {}, B: {}, C: {} };
+        const totalTasks = Math.max(1, targetParas.length * REVIEWERS.length);
+        let done = 0;
+
+        for (const para of targetParas) {
+          for (const r of REVIEWERS) {
+            document.getElementById("statusText").innerText =
+              `Memproses ${r.author} — Paragraf #${para.idx + 1}...`;
+            const sysPrompt = r.prompt.replace("{GUIDELINES}", guidelines);
+            const res = await callGroq(apiKey, r.model, sysPrompt, para.text);
+
+            if (res.ok) {
+              if (res.text.toUpperCase() !== "OK") {
+                commentsByRev[r.key][para.idx] = res.text;
+                addLog(`[${r.key}] Para #${para.idx + 1}: Komentar ditambahkan`);
+              } else {
+                addLog(`[${r.key}] Para #${para.idx + 1}: OK (dilewati)`);
+              }
+            } else {
+              addLog(`[${r.key}] Para #${para.idx + 1}: ERROR — ${res.message}`);
+            }
+
+            done++;
+            document.getElementById("progressBar").style.width =
+              Math.round((done / totalTasks) * 100) + "%";
+          }
+          await sleep(6000);
+        }
+
+        document.getElementById("statusText").innerText = "Menyuntikkan balon komentar ke file .docx...";
+        const grid = document.getElementById("resultGrid");
+        grid.innerHTML = "";
+
+        for (const r of REVIEWERS) {
+          const count = Object.keys(commentsByRev[r.key]).length;
+          const blob = await buildCommentedDocx(arrayBuffer, commentsByRev[r.key], r.author, r.initials);
+          const url = URL.createObjectURL(blob);
+          const outName = `${baseName} - ${r.author}.docx`;
+
+          grid.innerHTML += `
+            <div class="result-item">
+              <h3>${r.author}</h3>
+              <span class="badge">${count} komentar ditambahkan</span>
+              <a class="btn-gold" href="${url}" download="${outName}">Download .docx</a>
+            </div>
+          `;
+        }
+
+        document.getElementById("statusText").innerText = "Selesai! Ketiga file siap diunduh.";
+        document.getElementById("resultCard").classList.remove("hidden");
+      } catch (err) {
+        addLog("FATAL ERROR: " + err.message);
+        document.getElementById("statusText").innerText = "Terjadi kesalahan saat memproses.";
+      } finally {
+        startBtn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
