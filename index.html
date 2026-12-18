@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Journal AI Suite — Review Struktural, Revisi & Auto-Layout</title>
+  <title>Journal AI Suite — Targeted Holistic Review, Revisi & Auto-Layout</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
     :root {
@@ -38,4 +38,852 @@
     .card {
       background: var(--card); border: 1px solid var(--border);
       border-radius: 12px; padding: 22px; margin-bottom: 16px;
-      box-shadow: 0 2px 6px rgba(15, 35,
+      box-shadow: 0 2px 6px rgba(15, 35, 66, 0.04);
+    }
+    label { display: block; font-weight: 600; font-size: 13px; margin-bottom: 6px; color: var(--navy); }
+    input[type="file"], input[type="number"], input[type="password"], select, textarea {
+      width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1;
+      border-radius: 8px; margin-bottom: 14px; background: #fff; font-size: 13px;
+    }
+    textarea { resize: vertical; min-height: 76px; }
+    .hint { font-size: 12px; color: var(--muted); margin: -10px 0 14px; }
+    .row { display: flex; gap: 14px; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 200px; }
+    .btn {
+      background: var(--navy); color: #fff; border: none; padding: 12px 22px;
+      border-radius: 8px; font-weight: 600; cursor: pointer; font-size: 14px;
+    }
+    .btn:hover { background: var(--navy-light); }
+    .btn:disabled { background: #9ca3af; cursor: not-allowed; }
+    .btn-gold {
+      background: var(--gold); color: #111827; text-decoration: none;
+      display: inline-block; padding: 9px 14px; border-radius: 6px;
+      font-weight: 600; font-size: 13px; border: none; cursor: pointer; margin-right: 8px; margin-top: 8px;
+    }
+    .progress-wrap { background: #e5e7eb; height: 10px; border-radius: 99px; overflow: hidden; margin: 12px 0; }
+    .progress-bar { background: var(--gold); height: 100%; width: 0%; transition: width 0.3s; }
+    .status { font-size: 13px; color: var(--muted); }
+    .log {
+      background: #0f172a; color: #e2e8f0; font-family: monospace; font-size: 12px;
+      padding: 12px; border-radius: 8px; max-height: 220px; overflow-y: auto; margin-top: 12px;
+    }
+    .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
+    .result-item {
+      border: 1px solid var(--border); border-top: 3px solid var(--navy);
+      border-radius: 8px; padding: 14px; background: #fafbfd;
+    }
+    .result-item h3 { margin: 0 0 4px; font-size: 14px; color: var(--navy); }
+    .badge { font-size: 12px; color: var(--muted); margin-bottom: 10px; display: block; }
+    .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px; color: var(--navy); }
+    .checkbox-row input { width: auto; margin: 0; }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Journal AI Suite — Targeted Review, Revisi & Auto-Layout</h1>
+      <p>100% Browser-Based · Analisis Menyeluruh dengan Komentar Tepat di Titik Masalah (Reviewer A, B, C) · Paralel</p>
+    </div>
+
+    <!-- API KEY BERSAMA -->
+    <div class="card" style="padding: 16px 22px;">
+      <label for="apiKey">Groq API Key (digunakan bersama untuk Tab Review & Revisi, tersimpan lokal di browser)</label>
+      <input type="password" id="apiKey" placeholder="gsk_..." style="margin-bottom: 4px;" />
+      <div class="hint" style="margin: 0;">Disimpan di localStorage browser Anda. Cukup diisi sekali dan tidak dikirim ke server lain.</div>
+    </div>
+
+    <!-- NAVIGASI 3 TAB -->
+    <div class="tabs">
+      <button id="tabReviewBtn" class="tab-btn active" onclick="switchTab('review')">1. Targeted Holistic Review</button>
+      <button id="tabRevBtn" class="tab-btn" onclick="switchTab('rev')">2. Revisi Kontekstual</button>
+      <button id="tabLayBtn" class="tab-btn" onclick="switchTab('lay')">3. Layout Template Jurnal</button>
+    </div>
+
+    <!-- TAB 1: REVIEW -->
+    <div id="panelReview" class="card">
+      <label for="docxFile">Pilih File Naskah (.docx)</label>
+      <input type="file" id="docxFile" accept=".docx" />
+      <div class="hint">
+        AI menganalisis setiap bagian IMRaD secara menyeluruh, lalu menempelkan balon komentar <strong>hanya pada kalimat/paragraf spesifik</strong> yang memang bermasalah. Reviewer A, B, dan C berjalan paralel.
+      </div>
+
+      <label for="guidelinesInput">Pedoman Jurnal / Focus & Scope (Opsional)</label>
+      <textarea id="guidelinesInput" placeholder="Tempel aturan struktur, batas kata abstrak, gaya sitasi (APA 7th / Chicago), atau ruang lingkup jurnal..."></textarea>
+
+      <button id="btnStartReview" class="btn" onclick="startReview()">Mulai Targeted Review (Paralel)</button>
+    </div>
+
+    <!-- TAB 2: REVISI KONTEKSTUAL -->
+    <div id="panelRev" class="card hidden">
+      <label for="baseDocx">File Naskah Asli / Dasar (.docx)</label>
+      <input type="file" id="baseDocx" accept=".docx" />
+      <div class="hint">Gunakan naskah asli atau salah satu file hasil review sebagai dasar revisi.</div>
+
+      <label for="revFiles">Unggah File Komentar Reviewer (bisa pilih 1–3 file .docx sekaligus)</label>
+      <input type="file" id="revFiles" accept=".docx" multiple />
+      <div class="hint">Aplikasi otomatis membaca seluruh balon komentar asli (word/comments.xml) dari setiap file.</div>
+
+      <div class="checkbox-row">
+        <input type="checkbox" id="useFullContext" checked />
+        <label for="useFullContext" style="margin:0; font-weight:600; cursor:pointer;">
+          Gunakan Konteks Naskah Penuh (ringkasan global + paragraf sebelum & sesudahnya)
+        </label>
+      </div>
+
+      <button id="btnStartRev" class="btn" onclick="startRevision()">Mulai Revisi Otomatis</button>
+    </div>
+
+    <!-- TAB 3: AUTO-LAYOUT -->
+    <div id="panelLay" class="card hidden">
+      <label for="layoutDocx">Pilih Naskah yang Akan Di-layout (.docx)</label>
+      <input type="file" id="layoutDocx" accept=".docx" />
+
+      <div class="row">
+        <div class="col">
+          <label for="tplDocx">File Template Jurnal (.docx) — Opsional</label>
+          <input type="file" id="tplDocx" accept=".docx" />
+          <div class="hint">Jika diunggah, styles, margin & ukuran kertas akan disalin dari template.</div>
+        </div>
+        <div class="col">
+          <label for="fontName">Font Utama (jika tanpa template)</label>
+          <select id="fontName">
+            <option value="Times New Roman">Times New Roman</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Garamond">Garamond</option>
+            <option value="Calibri">Calibri</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col">
+          <label for="fontSize">Ukuran Font Isi (pt)</label>
+          <input type="number" id="fontSize" value="11" min="8" max="14" step="0.5" />
+        </div>
+        <div class="col">
+          <label for="lineSpacing">Spasi Baris</label>
+          <select id="lineSpacing">
+            <option value="240">1.0 (Single)</option>
+            <option value="276" selected>1.15</option>
+            <option value="360">1.5</option>
+            <option value="480">2.0 (Double)</option>
+          </select>
+        </div>
+        <div class="col">
+          <label for="alignMode">Perataan Teks Isi</label>
+          <select id="alignMode">
+            <option value="both" selected>Justify (Rata Kiri-Kanan)</option>
+            <option value="left">Left (Rata Kiri)</option>
+          </select>
+        </div>
+      </div>
+
+      <button id="btnStartLay" class="btn" onclick="startLayout()">Terapkan Layout Template</button>
+    </div>
+
+    <!-- PROGRESS & LOG -->
+    <div id="progressCard" class="card hidden">
+      <strong style="color: var(--navy);">Progres Pemrosesan</strong>
+      <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
+      <div id="statusText" class="status">Menyiapkan...</div>
+      <div id="logBox" class="log"></div>
+      <div id="downloadArea" style="margin-top: 14px;"></div>
+    </div>
+  </div>
+
+  <script>
+    const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    const REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
+    const CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types";
+    const COMMENT_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
+
+    const JSON_FORMAT_INSTRUCTION =
+      '\n\nCRITICAL OUTPUT FORMAT:\n' +
+      'Do NOT comment on every paragraph. Analyze the ENTIRE section holistically and ONLY flag the specific passages that genuinely have an issue.\n' +
+      'Return ONLY a valid JSON array (no markdown fences, no extra prose) where each item has:\n' +
+      '[\n' +
+      '  {\n' +
+      '    "anchor_text": "exact verbatim 5-15 word quote from the section where the issue appears",\n' +
+      '    "comment": "Issue: ...\\nRecommendation: ..."\n' +
+      '  }\n' +
+      ']\n' +
+      'If there are NO genuine issues in this section, return strictly: []';
+
+    const REVIEWERS = [
+      {
+        key: "A",
+        author: "Reviewer A",
+        initials: "RA",
+        model: "openai/gpt-oss-20b",
+        prompt:
+          'You are a technical copyeditor and compliance reviewer for a scholarly journal. ' +
+          'Analyze the ENTIRE "{SECTION}" section holistically against these journal guidelines:\n"{GUIDELINES}"\n\n' +
+          'Checklist:\n' +
+          '- Completeness of IMRaD structure, section order, and proportional balance.\n' +
+          '- Title/author metadata, abstract structure & word count, keywords.\n' +
+          '- Tables/figures numbering, captions, sources, and in-text cross-references.\n' +
+          '- Citation style consistency and cross-check between in-text citations and References (missing/unused entries, DOI/metadata completeness).' +
+          JSON_FORMAT_INSTRUCTION
+      },
+      {
+        key: "B",
+        author: "Reviewer B",
+        initials: "RB",
+        model: "openai/gpt-oss-120b",
+        prompt:
+          'You are an expert scholarly peer reviewer. Analyze the ENTIRE "{SECTION}" section holistically for academic substance and methodological rigor (guidelines: "{GUIDELINES}").\n\n' +
+          'Checklist:\n' +
+          '- Introduction: funneling background, state of the art, explicit research gap & novelty, clear research questions.\n' +
+          '- Methods: design alignment, replicable data/sources/criteria, instruments, analysis steps, validity/triangulation, ethics.\n' +
+          '- Results & Discussion: objective evidence supporting claims, critical interpretation, dialogue with prior literature/theory, contribution, honest limitations.\n' +
+          '- Conclusion: directly answers research questions, no new data/citations, concrete future research recommendations.' +
+          JSON_FORMAT_INSTRUCTION
+      },
+      {
+        key: "C",
+        author: "Reviewer C",
+        initials: "RC",
+        model: "qwen/qwen3.8-27b",
+        prompt:
+          'You are a professional academic language editor. Analyze the ENTIRE "{SECTION}" section holistically for language, style, and coherence.\n\n' +
+          'Checklist:\n' +
+          '- Consistency of language variety (American vs British English, or formal Indonesian EYD V) and key terminology/acronyms.\n' +
+          '- Academic tone, objectivity, and appropriate hedging (avoiding overclaiming).\n' +
+          '- Paragraph flow, transitions between ideas, clarity, wordiness, repetition, typos, grammar, and punctuation.' +
+          JSON_FORMAT_INSTRUCTION
+      }
+    ];
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    window.addEventListener("DOMContentLoaded", () => {
+      const savedKey = localStorage.getItem("jar_groq_api_key");
+      if (savedKey) document.getElementById("apiKey").value = savedKey;
+      const savedGuide = localStorage.getItem("jar_guidelines");
+      if (savedGuide) document.getElementById("guidelinesInput").value = savedGuide;
+    });
+
+    function switchTab(tab) {
+      document.getElementById("panelReview").classList.toggle("hidden", tab !== "review");
+      document.getElementById("panelRev").classList.toggle("hidden", tab !== "rev");
+      document.getElementById("panelLay").classList.toggle("hidden", tab !== "lay");
+      document.getElementById("tabReviewBtn").classList.toggle("active", tab === "review");
+      document.getElementById("tabRevBtn").classList.toggle("active", tab === "rev");
+      document.getElementById("tabLayBtn").classList.toggle("active", tab === "lay");
+    }
+
+    function addLog(msg) {
+      const box = document.getElementById("logBox");
+      box.innerHTML += `[${new Date().toLocaleTimeString()}] ${msg}<br>`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function resetProgress() {
+      document.getElementById("progressCard").classList.remove("hidden");
+      document.getElementById("logBox").innerHTML = "";
+      document.getElementById("downloadArea").innerHTML = "";
+      document.getElementById("progressBar").style.width = "5%";
+    }
+
+    function getParagraphText(pNode) {
+      const tNodes = pNode.getElementsByTagNameNS(W_NS, "t");
+      let text = "";
+      for (let i = 0; i < tNodes.length; i++) text += tNodes[i].textContent || "";
+      return text.trim();
+    }
+
+    function setParagraphText(docXml, pNode, newText) {
+      const runs = Array.from(pNode.getElementsByTagNameNS(W_NS, "r"));
+      const firstRPr = runs.length ? runs[0].getElementsByTagNameNS(W_NS, "rPr")[0] : null;
+      const clonedRPr = firstRPr ? firstRPr.cloneNode(true) : null;
+
+      Array.from(pNode.childNodes).forEach(child => {
+        if (child.nodeType === 1 && child.localName !== "pPr") pNode.removeChild(child);
+      });
+
+      const r = docXml.createElementNS(W_NS, "w:r");
+      if (clonedRPr) r.appendChild(clonedRPr);
+      const t = docXml.createElementNS(W_NS, "w:t");
+      t.setAttribute("xml:space", "preserve");
+      t.textContent = newText;
+      r.appendChild(t);
+      pNode.appendChild(r);
+    }
+
+    function detectSectionHeading(text) {
+      const clean = text.trim();
+      if (!clean || clean.length > 70) return null;
+      const low = clean.toLowerCase().replace(/^[\d.\sivx]+[:.)-]*\s*/, "");
+
+      if (/^(abstract|abstrak)\b/.test(low)) return "Abstract & Keywords";
+      if (/^(introduction|pendahuluan|background|latar belakang)\b/.test(low)) return "Introduction";
+      if (/^(method|methods|methodology|research method|metode|metodologi)\b/.test(low)) return "Methods";
+      if (/^(results? and discussions?|hasil dan pembahasan)\b/.test(low)) return "Results & Discussion";
+      if (/^(results?|findings?|hasil|temuan)\b/.test(low)) return "Results";
+      if (/^(discussions?|pembahasan)\b/.test(low)) return "Discussion";
+      if (/^(conclusions?|kesimpulan|simpulan)\b/.test(low)) return "Conclusion";
+      if (/^(references?|bibliography|daftar pustaka|pustaka acuan)\b/.test(low)) return "References";
+      return null;
+    }
+
+    function segmentManuscript(paragraphs) {
+      const sections = [];
+      let current = null;
+
+      paragraphs.forEach((p, idx) => {
+        const text = getParagraphText(p);
+        if (!text) return;
+
+        const detected = detectSectionHeading(text);
+        if (detected) {
+          if (current) sections.push(current);
+          current = { name: detected, anchorIdx: idx, items: [{ idx, text }] };
+        } else if (!current) {
+          current = { name: "Title & Metadata", anchorIdx: idx, items: [{ idx, text }] };
+        } else {
+          current.items.push({ idx, text });
+        }
+      });
+
+      if (current) sections.push(current);
+      return sections.map(s => ({
+        name: s.name,
+        anchorIdx: s.anchorIdx,
+        items: s.items,
+        content: s.items.map(it => it.text).join("\n\n")
+      }));
+    }
+
+    function findTargetParagraphIndex(section, anchorText) {
+      if (!anchorText) return section.anchorIdx;
+      const norm = s => s.toLowerCase().replace(/\s+/g, " ").trim();
+      const target = norm(anchorText);
+      const shortKey = target.slice(0, Math.min(40, target.length));
+
+      // 1. Cari kecocokan persis
+      for (const it of section.items) {
+        if (norm(it.text).includes(target)) return it.idx;
+      }
+      // 2. Cari kecocokan potongan awal
+      if (shortKey.length >= 12) {
+        for (const it of section.items) {
+          if (norm(it.text).includes(shortKey)) return it.idx;
+        }
+      }
+      // 3. Fallback ke judul bagian
+      return section.anchorIdx;
+    }
+
+    function parseTargetedComments(rawText) {
+      const cleaned = rawText.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/\s*```$/i, "").trim();
+      if (!cleaned || cleaned === "[]" || cleaned.toUpperCase() === "OK") return [];
+
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (Array.isArray(parsed)) {
+          return parsed.filter(x => x && x.comment && String(x.comment).trim());
+        }
+      } catch (e) {
+        // Jika model keluar dari JSON, ekstrak array dengan regex sederhana
+        const arrMatch = cleaned.match(/\[[\s\S]*\]/);
+        if (arrMatch) {
+          try {
+            const parsed2 = JSON.parse(arrMatch[0]);
+            if (Array.isArray(parsed2)) {
+              return parsed2.filter(x => x && x.comment && String(x.comment).trim());
+            }
+          } catch (_) {}
+        }
+        return [{ anchor_text: "", comment: cleaned }];
+      }
+      return [];
+    }
+
+    function extractInTextCitations(text) {
+      const matches = text.match(/\([A-Z][A-Za-zÀ-ÿ\s.&,'-]+,\s*\d{4}[a-z]?(?:;\s*[A-Z][A-Za-zÀ-ÿ\s.&,'-]+,\s*\d{4}[a-z]?)*\)/g) || [];
+      return [...new Set(matches)].slice(0, 120);
+    }
+
+    async function callGroq(apiKey, model, systemPrompt, userText, maxRetries = 2) {
+      const url = "[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)";
+      const payload = {
+        model,
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userText }
+        ],
+        temperature: 0.2
+      };
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              "Authorization": `Bearer ${apiKey}`,
+              "Content-Type": "application/json"
+            },
+            body: JSON.stringify(payload)
+          });
+
+          if (res.ok) {
+            const data = await res.json();
+            return { ok: true, text: (data.choices[0].message.content || "").trim() };
+          }
+          if (res.status === 429 && attempt < maxRetries) {
+            const waitMs = 4000 * (attempt + 1);
+            addLog(`Rate limit (429) pada ${model}, mencoba ulang dalam${waitMs / 1000} detik...`);
+            await sleep(waitMs);
+            continue;
+          }
+          const errText = await res.text();
+          return { ok: false, message: `HTTP ${res.status}:${errText.slice(0, 120)}` };
+        } catch (err) {
+          if (attempt < maxRetries) { await sleep(2000); continue; }
+          return { ok: false, message: err.message };
+        }
+      }
+      return { ok: false, message: "Batas percobaan ulang (429) habis." };
+    }
+
+    // ==================== TAB 1: TARGETED REVIEW (PARALEL) ====================
+    async function buildCommentedDocx(originalArrayBuffer, commentsList, author, initials) {
+      const zip = await JSZip.loadAsync(originalArrayBuffer);
+      const parser = new DOMParser();
+      const serializer = new XMLSerializer();
+      const nowIso = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+
+      const docXml = parser.parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
+      const ctXml = parser.parseFromString(await zip.file("[Content_Types].xml").async("string"), "application/xml");
+      const relsXml = parser.parseFromString(await zip.file("word/_rels/document.xml.rels").async("string"), "application/xml");
+
+      let commentsXml;
+      let nextId = 0;
+      if (zip.file("word/comments.xml")) {
+        commentsXml = parser.parseFromString(await zip.file("word/comments.xml").async("string"), "application/xml");
+        const existing = commentsXml.getElementsByTagNameNS(W_NS, "comment");
+        for (let i = 0; i < existing.length; i++) {
+          const idVal = parseInt(existing[i].getAttributeNS(W_NS, "id") || existing[i].getAttribute("w:id"), 10);
+          if (!isNaN(idVal) && idVal >= nextId) nextId = idVal + 1;
+        }
+      } else {
+        commentsXml = parser.parseFromString(
+          `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:comments xmlns:w="${W_NS}"></w:comments>`,
+          "application/xml"
+        );
+      }
+
+      const body = docXml.getElementsByTagNameNS(W_NS, "body")[0];
+      const paragraphs = Array.from(body.childNodes).filter(
+        n => n.nodeType === 1 && n.localName === "p" && n.namespaceURI === W_NS
+      );
+
+      for (const item of commentsList) {
+        const p = paragraphs[item.pIdx];
+        if (!p || !item.text.trim()) continue;
+
+        const cid = String(nextId++);
+        const cElem = commentsXml.createElementNS(W_NS, "w:comment");
+        cElem.setAttribute("w:id", cid);
+        cElem.setAttribute("w:author", author);
+        cElem.setAttribute("w:date", nowIso);
+        cElem.setAttribute("w:initials", initials);
+
+        const cp = commentsXml.createElementNS(W_NS, "w:p");
+        const cr = commentsXml.createElementNS(W_NS, "w:r");
+        const ct = commentsXml.createElementNS(W_NS, "w:t");
+        ct.textContent = item.text.trim();
+        cr.appendChild(ct);
+        cp.appendChild(cr);
+        cElem.appendChild(cp);
+        commentsXml.documentElement.appendChild(cElem);
+
+        const rangeStart = docXml.createElementNS(W_NS, "w:commentRangeStart");
+        rangeStart.setAttribute("w:id", cid);
+        const rangeEnd = docXml.createElementNS(W_NS, "w:commentRangeEnd");
+        rangeEnd.setAttribute("w:id", cid);
+        const refRun = docXml.createElementNS(W_NS, "w:r");
+        const ref = docXml.createElementNS(W_NS, "w:commentReference");
+        ref.setAttribute("w:id", cid);
+        refRun.appendChild(ref);
+
+        p.insertBefore(rangeStart, p.firstChild);
+        p.appendChild(rangeEnd);
+        p.appendChild(refRun);
+      }
+
+      const overrides = ctXml.getElementsByTagNameNS(CT_NS, "Override");
+      let hasCt = false;
+      for (let i = 0; i < overrides.length; i++) {
+        if (overrides[i].getAttribute("PartName") === "/word/comments.xml") { hasCt = true; break; }
+      }
+      if (!hasCt) {
+        const ov = ctXml.createElementNS(CT_NS, "Override");
+        ov.setAttribute("PartName", "/word/comments.xml");
+        ov.setAttribute("ContentType", "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml");
+        ctXml.documentElement.appendChild(ov);
+      }
+
+      const rels = relsXml.getElementsByTagNameNS(REL_NS, "Relationship");
+      let hasRel = false;
+      const usedIds = new Set();
+      for (let i = 0; i < rels.length; i++) {
+        usedIds.add(rels[i].getAttribute("Id"));
+        if (rels[i].getAttribute("Type") === COMMENT_REL_TYPE) hasRel = true;
+      }
+      if (!hasRel) {
+        let ridNum = 1;
+        while (usedIds.has(`rId${ridNum}`)) ridNum++; const rel = relsXml.createElementNS(REL_NS, "Relationship"); rel.setAttribute("Id", `rId${ridNum}`);
+        rel.setAttribute("Type", COMMENT_REL_TYPE);
+        rel.setAttribute("Target", "comments.xml");
+        relsXml.documentElement.appendChild(rel);
+      }
+
+      zip.file("word/document.xml", serializer.serializeToString(docXml));
+      zip.file("word/comments.xml", serializer.serializeToString(commentsXml));
+      zip.file("[Content_Types].xml", serializer.serializeToString(ctXml));
+      zip.file("word/_rels/document.xml.rels", serializer.serializeToString(relsXml));
+
+      return await zip.generateAsync({ type: "blob" });
+    }
+
+    async function startReview() {
+      const apiKey = document.getElementById("apiKey").value.trim();
+      const file = document.getElementById("docxFile").files[0];
+      const rawGuidelines = document.getElementById("guidelinesInput").value.trim();
+      const guidelines = rawGuidelines || "Standard IMRaD scholarly journal guidelines, formal academic writing, clear citations, and rigorous methodology.";
+
+      if (!apiKey) { alert("Masukkan Groq API Key terlebih dahulu."); return; }
+      if (!file) { alert("Pilih file naskah (.docx) terlebih dahulu."); return; }
+
+      localStorage.setItem("jar_groq_api_key", apiKey);
+      localStorage.setItem("jar_guidelines", rawGuidelines);
+
+      const btn = document.getElementById("btnStartReview");
+      btn.disabled = true;
+      resetProgress();
+      const startTime = performance.now();
+
+      try {
+        document.getElementById("statusText").innerText = "Mendeteksi struktur IMRaD pada naskah...";
+        const arrayBuffer = await file.arrayBuffer();
+        const zip = await JSZip.loadAsync(arrayBuffer);
+        const docXml = new DOMParser().parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
+        const body = docXml.getElementsByTagNameNS(W_NS, "body")[0];
+        const paragraphs = Array.from(body.childNodes).filter(
+          n => n.nodeType === 1 && n.localName === "p" && n.namespaceURI === W_NS
+        );
+
+        const sections = segmentManuscript(paragraphs);
+        addLog(`Terdeteksi ${sections.length} bagian struktur:${sections.map(s => s.name).join(" → ")}`);
+
+        const nonRefText = sections.filter(s => s.name !== "References").map(s => s.content).join("\n\n");
+        const inTextCites = extractInTextCitations(nonRefText);
+
+        const commentsByRev = { A: [], B: [], C: [] };
+        const totalTasks = Math.max(1, sections.length * REVIEWERS.length);
+        let done = 0;
+
+        for (let i = 0; i < sections.length; i++) {
+          const sec = sections[i];
+          let sectionPayload = `SECTION: ${sec.name}\n\n${sec.content.slice(0, 14000)}`;
+          if (sec.name === "References" && inTextCites.length) {
+            sectionPayload += `\n\n--- IN-TEXT CITATIONS DETECTED IN MANUSCRIPT (for cross-check) ---\n${inTextCites.join("; ")}`;
+          }
+
+          document.getElementById("statusText").innerText =
+            `Menganalisis PARALEL (Reviewer A, B, C) — Bagian ${i + 1}/${sections.length}: ${sec.name}...`;  await Promise.all( REVIEWERS.map(async (r) => { const sysPrompt = r.prompt .replace("{SECTION}", sec.name) .replace("{GUIDELINES}", guidelines); const res = await callGroq(apiKey, r.model, sysPrompt, sectionPayload);  if (res.ok) { const findings = parseTargetedComments(res.text); if (findings.length) { findings.forEach(f => { const pIdx = findTargetParagraphIndex(sec, f.anchor_text \vert{}\vert{} ""); commentsByRev[r.key].push({ pIdx, text: String(f.comment).trim() }); }); addLog(`[${r.key}] ${sec.name}:${findings.length} komentar tepat sasaran ditambahkan`);
+                } else {
+                  addLog(`[${r.key}]${sec.name}: Tidak ada isu khusus (bersih)`);
+                }
+              } else {
+                addLog(`[${r.key}]${sec.name}: ERROR — ${res.message}`); }  done++; document.getElementById("progressBar").style.width = `${Math.round((done / totalTasks) * 100)}%`;
+            })
+          );
+
+          if (i < sections.length - 1) await sleep(1000);
+        }
+
+        document.getElementById("statusText").innerText = "Menyuntikkan balon komentar ke titik masalah...";
+        const baseName = file.name.replace(/\.docx$/i, "");
+        let html = `<div class="result-grid">`;
+
+        for (const r of REVIEWERS) {
+          const count = commentsByRev[r.key].length;
+          const blob = await buildCommentedDocx(arrayBuffer, commentsByRev[r.key], r.author, r.initials);
+          const url = URL.createObjectURL(blob);
+          const outName = `${baseName} -${r.author}.docx`;
+          html += `
+            <div class="result-item">
+              <h3>${r.author}</h3>
+              <span class="badge">${count} komentar tepat sasaran</span>
+              <a class="btn-gold" href="${url}" download="${outName}">Download .docx</a>
+            </div>
+          `;
+        }
+        html += `</div>`;
+        const elapsedSec = ((performance.now() - startTime) / 1000).toFixed(1);
+        document.getElementById("downloadArea").innerHTML = html;
+        document.getElementById("statusText").innerText = `Selesai dalam ${elapsedSec} detik! Ketiga file review siap diunduh.`;
+      } catch (err) {
+        addLog("FATAL ERROR: " + err.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ==================== TAB 2: REVISI KONTEKSTUAL ====================
+    async function extractCommentsByParagraph(arrayBuffer) {
+      const zip = await JSZip.loadAsync(arrayBuffer);
+      const map = {};
+      if (!zip.file("word/comments.xml")) return map;
+
+      const parser = new DOMParser();
+      const cXml = parser.parseFromString(await zip.file("word/comments.xml").async("string"), "application/xml");
+      const dXml = parser.parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
+
+      const idToComment = {};
+      const comments = cXml.getElementsByTagNameNS(W_NS, "comment");
+      for (let i = 0; i < comments.length; i++) {
+        const c = comments[i];
+        const id = c.getAttributeNS(W_NS, "id") || c.getAttribute("w:id");
+        const author = c.getAttributeNS(W_NS, "author") || c.getAttribute("w:author") || "Reviewer";
+        const tNodes = c.getElementsByTagNameNS(W_NS, "t");
+        let txt = "";
+        for (let j = 0; j < tNodes.length; j++) txt += tNodes[j].textContent || "";
+        if (txt.trim()) idToComment[id] = `[${author}]:${txt.trim()}`;
+      }
+
+      const body = dXml.getElementsByTagNameNS(W_NS, "body")[0];
+      const paragraphs = Array.from(body.childNodes).filter(n => n.nodeType === 1 && n.localName === "p");
+      paragraphs.forEach((p, idx) => {
+        const starts = p.getElementsByTagNameNS(W_NS, "commentRangeStart");
+        for (let i = 0; i < starts.length; i++) {
+          const cid = starts[i].getAttributeNS(W_NS, "id") || starts[i].getAttribute("w:id");
+          if (idToComment[cid]) {
+            if (!map[idx]) map[idx] = [];
+            map[idx].push(idToComment[cid]);
+          }
+        }
+      });
+      return map;
+    }
+
+    async function buildGlobalContextSummary(apiKey, fullText) {
+      const snippet = fullText.slice(0, 12000);
+      const sysPrompt =
+        "Summarize the core manuscript context concisely (max 250 words) in English so an editor can revise individual paragraphs consistently. " +
+        "Include: (1) Title/Topic, (2) Main research questions or objectives, (3) Methodology & sources/data, (4) Key arguments/findings, and (5) Key terminology to keep consistent.";
+      const res = await callGroq(apiKey, "openai/gpt-oss-20b", sysPrompt, snippet);
+      return res.ok ? res.text : "";
+    }
+
+    async function startRevision() {
+      const apiKey = document.getElementById("apiKey").value.trim();
+      const baseFile = document.getElementById("baseDocx").files[0];
+      const revFiles = Array.from(document.getElementById("revFiles").files);
+      const useFullContext = document.getElementById("useFullContext").checked;
+
+      if (!apiKey || !baseFile || !revFiles.length) {
+        alert("Lengkapi Groq API Key, file naskah dasar, dan minimal 1 file komentar reviewer.");
+        return;
+      }
+      localStorage.setItem("jar_groq_api_key", apiKey);
+
+      const btn = document.getElementById("btnStartRev");
+      btn.disabled = true;
+      resetProgress();
+
+      try {
+        addLog(`Membaca komentar dari ${revFiles.length} file reviewer...`);
+        const mergedComments = {};
+        for (const f of revFiles) {
+          const cMap = await extractCommentsByParagraph(await f.arrayBuffer());
+          for (const [idx, arr] of Object.entries(cMap)) {
+            if (!mergedComments[idx]) mergedComments[idx] = [];
+            mergedComments[idx].push(...arr);
+          }
+          addLog(`Selesai membaca komentar: ${f.name}`);
+        }
+
+        const targetIndices = Object.keys(mergedComments).map(Number).sort((a, b) => a - b);
+        addLog(`Total titik komentar yang ditemukan: ${targetIndices.length}`);
+        if (!targetIndices.length) {
+          addLog("Tidak ditemukan komentar asli pada file reviewer yang diunggah.");
+          return;
+        }
+
+        const baseBuf = await baseFile.arrayBuffer();
+        const zip = await JSZip.loadAsync(baseBuf);
+        const parser = new DOMParser();
+        const serializer = new XMLSerializer();
+        const docXml = parser.parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
+        const body = docXml.getElementsByTagNameNS(W_NS, "body")[0];
+        const paragraphs = Array.from(body.childNodes).filter(n => n.nodeType === 1 && n.localName === "p");
+
+        let globalContext = "";
+        if (useFullContext) {
+          document.getElementById("statusText").innerText = "Membaca konteks keseluruhan naskah...";
+          addLog("Menyusun ringkasan konteks global naskah...");
+          const allText = paragraphs.map(p => getParagraphText(p)).filter(Boolean).join("\n\n");
+          globalContext = await buildGlobalContextSummary(apiKey, allText);
+          if (globalContext) addLog("Konteks global naskah berhasil dibuat.");
+        }
+
+        const matrixRows = [["Paragraf #", "Teks Sebelum Revisi", "Komentar Reviewer", "Teks Sesudah Revisi"]];
+        let done = 0;
+
+        for (let i = 0; i < targetIndices.length; i++) {
+          const idx = targetIndices[i];
+          const p = paragraphs[idx];
+          if (!p) continue;
+          const orig = getParagraphText(p);
+          if (!orig) continue;
+
+          document.getElementById("statusText").innerText = `Merevisi bagian/paragraf #${idx + 1}...`;
+
+          let contextBlock = "";
+          if (useFullContext) {
+            const prevText = idx > 0 ? getParagraphText(paragraphs[idx - 1]) : "";
+            const nextText = idx < paragraphs.length - 1 ? getParagraphText(paragraphs[idx + 1]) : "";
+            if (globalContext) contextBlock += `MANUSCRIPT GLOBAL CONTEXT:\n${globalContext}\n\n`;
+            if (prevText) contextBlock += `PREVIOUS PARAGRAPH:\n${prevText}\n\n`;
+            if (nextText) contextBlock += `NEXT PARAGRAPH:\n${nextText}\n\n`;
+          }
+
+          const sysPrompt =
+            "You are an expert academic manuscript editor. Revise the TARGET TEXT to address ALL reviewer comments below. " +
+            "Ensure consistency with the manuscript's global context, terminology, research questions, and adjacent paragraphs. " +
+            "Preserve all accurate citations and original scholarly meaning. " +
+            "Output ONLY the revised text with no explanations or quotation marks.";
+
+          const userPrompt = `${contextBlock}TARGET TEXT TO REVISE:\n${orig}\n\nREVIEWER COMMENTS:\n${mergedComments[idx].join("\n")}`; const res = await callGroq(apiKey, "openai/gpt-oss-120b", sysPrompt, userPrompt);  if (res.ok && res.text) { setParagraphText(docXml, p, res.text); matrixRows.push([idx + 1, orig, mergedComments[idx].join(" \vert{} "), res.text]); addLog(`Paragraf #${idx + 1} berhasil direvisi (kontekstual).`);
+          } else {
+            addLog(`Paragraf #${idx + 1} gagal direvisi:${res.message || "kosong"}`);
+          }
+
+          done++;
+          document.getElementById("progressBar").style.width = `${Math.round((done / targetIndices.length) * 100)}\%`; if (i < targetIndices.length - 1) await sleep(1000); }  zip.file("word/document.xml", serializer.serializeToString(docXml)); const cleanBlob = await zip.generateAsync({ type: "blob" }); const cleanUrl = URL.createObjectURL(cleanBlob);  const csvContent = matrixRows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+        ).join("\n");
+        const csvBlob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+        const csvUrl = URL.createObjectURL(csvBlob);
+
+        const baseName = baseFile.name.replace(/\.docx$/i, "");
+        document.getElementById("statusText").innerText = "Selesai! Silakan unduh naskah hasil revisi & matriks.";
+        document.getElementById("downloadArea").innerHTML = `
+          <a class="btn-gold" href="${cleanUrl}" download="${baseName}_Revised_Clean.docx">Download Naskah Revisi (.docx)</a>
+          <a class="btn-gold" href="${csvUrl}" download="${baseName}_Revision_Matrix.csv">Download Matriks Revisi (.csv)</a>
+        `;
+      } catch (e) {
+        addLog("ERROR: " + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // ==================== TAB 3: AUTO-LAYOUT ====================
+    async function startLayout() {
+      const docFile = document.getElementById("layoutDocx").files[0];
+      const tplFile = document.getElementById("tplDocx").files[0];
+      if (!docFile) { alert("Pilih file naskah .docx yang akan di-layout."); return; }
+
+      const btn = document.getElementById("btnStartLay");
+      btn.disabled = true;
+      resetProgress();
+      document.getElementById("progressBar").style.width = "20%";
+
+      try {
+        const fontName = document.getElementById("fontName").value;
+        const fontSizeHalfPt = String(Math.round(parseFloat(document.getElementById("fontSize").value || "11") * 2));
+        const lineSpacing = document.getElementById("lineSpacing").value;
+        const alignMode = document.getElementById("alignMode").value;
+
+        const zip = await JSZip.loadAsync(await docFile.arrayBuffer());
+        const parser = new DOMParser();
+        const serializer = new XMLSerializer();
+
+        let tplSectPr = null;
+        if (tplFile) {
+          addLog(`Membaca styles & margin dari template: ${tplFile.name}...`);
+          const tplZip = await JSZip.loadAsync(await tplFile.arrayBuffer());
+          if (tplZip.file("word/styles.xml")) {
+            zip.file("word/styles.xml", await tplZip.file("word/styles.xml").async("string"));
+            addLog("word/styles.xml dari template berhasil diterapkan.");
+          }
+          const tplDocXml = parser.parseFromString(await tplZip.file("word/document.xml").async("string"), "application/xml");
+          const sPr = tplDocXml.getElementsByTagNameNS(W_NS, "sectPr");
+          if (sPr.length) tplSectPr = sPr[sPr.length - 1].cloneNode(true);
+        }
+
+        const docXml = parser.parseFromString(await zip.file("word/document.xml").async("string"), "application/xml");
+        const body = docXml.getElementsByTagNameNS(W_NS, "body")[0];
+
+        if (tplSectPr) {
+          const oldSect = body.getElementsByTagNameNS(W_NS, "sectPr");
+          if (oldSect.length) body.replaceChild(tplSectPr, oldSect[oldSect.length - 1]);
+          else body.appendChild(tplSectPr);
+          addLog("Margin dan ukuran halaman disamakan dengan template.");
+        }
+
+        const paragraphs = Array.from(body.childNodes).filter(n => n.nodeType === 1 && n.localName === "p");
+        paragraphs.forEach(p => {
+          const text = getParagraphText(p);
+          if (!text) return;
+
+          let pPr = p.getElementsByTagNameNS(W_NS, "pPr")[0];
+          if (!pPr) {
+            pPr = docXml.createElementNS(W_NS, "w:pPr");
+            p.insertBefore(pPr, p.firstChild);
+          }
+
+          if (text.split(/\s+/).length > 10) {
+            let jc = pPr.getElementsByTagNameNS(W_NS, "jc")[0];
+            if (!jc) { jc = docXml.createElementNS(W_NS, "w:jc"); pPr.appendChild(jc); }
+            jc.setAttribute("w:val", alignMode);
+
+            let spacing = pPr.getElementsByTagNameNS(W_NS, "spacing")[0];
+            if (!spacing) { spacing = docXml.createElementNS(W_NS, "w:spacing"); pPr.appendChild(spacing); }
+            spacing.setAttribute("w:line", lineSpacing);
+            spacing.setAttribute("w:lineRule", "auto");
+            spacing.setAttribute("w:after", "120");
+          }
+
+          if (!tplFile) {
+            const runs = p.getElementsByTagNameNS(W_NS, "r");
+            for (let i = 0; i < runs.length; i++) {
+              let rPr = runs[i].getElementsByTagNameNS(W_NS, "rPr")[0];
+              if (!rPr) { rPr = docXml.createElementNS(W_NS, "w:rPr"); runs[i].insertBefore(rPr, runs[i].firstChild); }
+              let rFonts = rPr.getElementsByTagNameNS(W_NS, "rFonts")[0];
+              if (!rFonts) { rFonts = docXml.createElementNS(W_NS, "w:rFonts"); rPr.appendChild(rFonts); }
+              rFonts.setAttribute("w:ascii", fontName);
+              rFonts.setAttribute("w:hAnsi", fontName);
+              rFonts.setAttribute("w:cs", fontName);
+
+              let sz = rPr.getElementsByTagNameNS(W_NS, "sz")[0];
+              if (!sz) { sz = docXml.createElementNS(W_NS, "w:sz"); rPr.appendChild(sz); }
+              sz.setAttribute("w:val", fontSizeHalfPt);
+            }
+          }
+        });
+
+        zip.file("word/document.xml", serializer.serializeToString(docXml));
+        const outBlob = await zip.generateAsync({ type: "blob" });
+        const outUrl = URL.createObjectURL(outBlob);
+        const baseName = docFile.name.replace(/\.docx$/i, "");
+
+        document.getElementById("progressBar").style.width = "100%";
+        document.getElementById("statusText").innerText = "Layout selesai! Naskah siap diunduh.";
+        addLog(`Berhasil merapikan ${paragraphs.length} paragraf.`);
+        document.getElementById("downloadArea").innerHTML = `
+          <a class="btn-gold" href="${outUrl}" download="${baseName}_Formatted_Template.docx">Download Naskah Ter-layout (.docx)</a>
+        `;
+      } catch (e) {
+        addLog("ERROR: " + e.message);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+  </script>
+</body>
+</html>
