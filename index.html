@@ -66,6 +66,7 @@
     .log {
       background: #0f172a; color: #e2e8f0; font-family: monospace; font-size: 12px;
       padding: 12px; border-radius: 8px; max-height: 220px; overflow-y: auto; margin-top: 12px;
+      white-space: pre-wrap; word-break: break-word;
     }
     .result-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 14px; }
     .result-item {
@@ -193,6 +194,7 @@
   </div>
 
   <script>
+    const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
     const W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
     const REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
     const CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types";
@@ -273,7 +275,8 @@ Checklist:
 
     function addLog(msg) {
       const box = document.getElementById("logBox");
-      box.innerHTML += `[${new Date().toLocaleTimeString()}] ${msg}<br>`;
+      const safeMsg = String(msg).replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      box.innerHTML += `[${new Date().toLocaleTimeString()}] ${safeMsg}\n`;
       box.scrollTop = box.scrollHeight;
     }
 
@@ -400,7 +403,6 @@ Checklist:
     }
 
     async function callGroq(apiKey, model, systemPrompt, userText, maxRetries = 2) {
-      const url = "[https://api.groq.com/openai/v1/chat/completions](https://api.groq.com/openai/v1/chat/completions)";
       const payload = {
         model,
         messages: [
@@ -412,7 +414,7 @@ Checklist:
 
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         try {
-          const res = await fetch(url, {
+          const res = await fetch(GROQ_ENDPOINT, {
             method: "POST",
             headers: {
               "Authorization": `Bearer ${apiKey}`,
@@ -431,8 +433,9 @@ Checklist:
             await sleep(waitMs);
             continue;
           }
-          const errText = await res.text();
-          return { ok: false, message: `HTTP ${res.status}: ${errText.slice(0, 120)}` };
+          const rawErr = await res.text();
+          const cleanErr = rawErr.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
+          return { ok: false, message: `HTTP ${res.status}: ${cleanErr}` };
         } catch (err) {
           if (attempt < maxRetries) { await sleep(2000); continue; }
           return { ok: false, message: err.message };
