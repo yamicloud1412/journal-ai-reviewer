@@ -83,7 +83,7 @@
   <div class="container">
     <div class="header">
       <h1>Journal AI Suite — Targeted Review, Revisi & Auto-Layout</h1>
-      <p>100% Browser-Based · Analisis Menyeluruh dengan Komentar Tepat di Titik Masalah (Reviewer A, B, C) · Paralel</p>
+      <p>Browser-Based · Analisis Menyeluruh dengan Komentar Tepat di Titik Masalah (Reviewer A, B, C) · Paralel</p>
     </div>
 
     <!-- API KEY BERSAMA -->
@@ -198,17 +198,18 @@
     const CT_NS = "http://schemas.openxmlformats.org/package/2006/content-types";
     const COMMENT_REL_TYPE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/comments";
 
-    const JSON_FORMAT_INSTRUCTION =
-      '\n\nCRITICAL OUTPUT FORMAT:\n' +
-      'Do NOT comment on every paragraph. Analyze the ENTIRE section holistically and ONLY flag the specific passages that genuinely have an issue.\n' +
-      'Return ONLY a valid JSON array (no markdown fences, no extra prose) where each item has:\n' +
-      '[\n' +
-      '  {\n' +
-      '    "anchor_text": "exact verbatim 5-15 word quote from the section where the issue appears",\n' +
-      '    "comment": "Issue: ...\\nRecommendation: ..."\n' +
-      '  }\n' +
-      ']\n' +
-      'If there are NO genuine issues in this section, return strictly: []';
+    const JSON_FORMAT_INSTRUCTION = `
+
+CRITICAL OUTPUT FORMAT:
+Do NOT comment on every paragraph. Analyze the ENTIRE section holistically and ONLY flag the specific passages that genuinely have an issue.
+Return ONLY a valid JSON array (no markdown fences, no extra prose) where each item has:
+[
+  {
+    "anchor_text": "exact verbatim 5-15 word quote from the section where the issue appears",
+    "comment": "Issue: ...\\nRecommendation: ..."
+  }
+]
+If there are NO genuine issues in this section, return strictly: []`;
 
     const REVIEWERS = [
       {
@@ -216,42 +217,39 @@
         author: "Reviewer A",
         initials: "RA",
         model: "openai/gpt-oss-20b",
-        prompt:
-          'You are a technical copyeditor and compliance reviewer for a scholarly journal. ' +
-          'Analyze the ENTIRE "{SECTION}" section holistically against these journal guidelines:\n"{GUIDELINES}"\n\n' +
-          'Checklist:\n' +
-          '- Completeness of IMRaD structure, section order, and proportional balance.\n' +
-          '- Title/author metadata, abstract structure & word count, keywords.\n' +
-          '- Tables/figures numbering, captions, sources, and in-text cross-references.\n' +
-          '- Citation style consistency and cross-check between in-text citations and References (missing/unused entries, DOI/metadata completeness).' +
-          JSON_FORMAT_INSTRUCTION
+        prompt: `You are a technical copyeditor and compliance reviewer for a scholarly journal. Analyze the ENTIRE "{SECTION}" section holistically against these journal guidelines:
+"{GUIDELINES}"
+
+Checklist:
+- Completeness of IMRaD structure, section order, and proportional balance.
+- Title/author metadata, abstract structure & word count, keywords.
+- Tables/figures numbering, captions, sources, and in-text cross-references.
+- Citation style consistency and cross-check between in-text citations and References (missing/unused entries, DOI/metadata completeness).${JSON_FORMAT_INSTRUCTION}`
       },
       {
         key: "B",
         author: "Reviewer B",
         initials: "RB",
         model: "openai/gpt-oss-120b",
-        prompt:
-          'You are an expert scholarly peer reviewer. Analyze the ENTIRE "{SECTION}" section holistically for academic substance and methodological rigor (guidelines: "{GUIDELINES}").\n\n' +
-          'Checklist:\n' +
-          '- Introduction: funneling background, state of the art, explicit research gap & novelty, clear research questions.\n' +
-          '- Methods: design alignment, replicable data/sources/criteria, instruments, analysis steps, validity/triangulation, ethics.\n' +
-          '- Results & Discussion: objective evidence supporting claims, critical interpretation, dialogue with prior literature/theory, contribution, honest limitations.\n' +
-          '- Conclusion: directly answers research questions, no new data/citations, concrete future research recommendations.' +
-          JSON_FORMAT_INSTRUCTION
+        prompt: `You are an expert scholarly peer reviewer. Analyze the ENTIRE "{SECTION}" section holistically for academic substance and methodological rigor (guidelines: "{GUIDELINES}").
+
+Checklist:
+- Introduction: funneling background, state of the art, explicit research gap & novelty, clear research questions.
+- Methods: design alignment, replicable data/sources/criteria, instruments, analysis steps, validity/triangulation, ethics.
+- Results & Discussion: objective evidence supporting claims, critical interpretation, dialogue with prior literature/theory, contribution, honest limitations.
+- Conclusion: directly answers research questions, no new data/citations, concrete future research recommendations.${JSON_FORMAT_INSTRUCTION}`
       },
       {
         key: "C",
         author: "Reviewer C",
         initials: "RC",
         model: "qwen/qwen3.8-27b",
-        prompt:
-          'You are a professional academic language editor. Analyze the ENTIRE "{SECTION}" section holistically for language, style, and coherence.\n\n' +
-          'Checklist:\n' +
-          '- Consistency of language variety (American vs British English, or formal Indonesian EYD V) and key terminology/acronyms.\n' +
-          '- Academic tone, objectivity, and appropriate hedging (avoiding overclaiming).\n' +
-          '- Paragraph flow, transitions between ideas, clarity, wordiness, repetition, typos, grammar, and punctuation.' +
-          JSON_FORMAT_INSTRUCTION
+        prompt: `You are a professional academic language editor. Analyze the ENTIRE "{SECTION}" section holistically for language, style, and coherence.
+
+Checklist:
+- Consistency of language variety (American vs British English, or formal Indonesian EYD V) and key terminology/acronyms.
+- Academic tone, objectivity, and appropriate hedging (avoiding overclaiming).
+- Paragraph flow, transitions between ideas, clarity, wordiness, repetition, typos, grammar, and punctuation.${JSON_FORMAT_INSTRUCTION}`
       }
     ];
 
@@ -361,17 +359,14 @@
       const target = norm(anchorText);
       const shortKey = target.slice(0, Math.min(40, target.length));
 
-      // 1. Cari kecocokan persis
       for (const it of section.items) {
         if (norm(it.text).includes(target)) return it.idx;
       }
-      // 2. Cari kecocokan potongan awal
       if (shortKey.length >= 12) {
         for (const it of section.items) {
           if (norm(it.text).includes(shortKey)) return it.idx;
         }
       }
-      // 3. Fallback ke judul bagian
       return section.anchorIdx;
     }
 
@@ -385,7 +380,6 @@
           return parsed.filter(x => x && x.comment && String(x.comment).trim());
         }
       } catch (e) {
-        // Jika model keluar dari JSON, ekstrak array dengan regex sederhana
         const arrMatch = cleaned.match(/\[[\s\S]*\]/);
         if (arrMatch) {
           try {
@@ -433,12 +427,12 @@
           }
           if (res.status === 429 && attempt < maxRetries) {
             const waitMs = 4000 * (attempt + 1);
-            addLog(`Rate limit (429) pada ${model}, mencoba ulang dalam${waitMs / 1000} detik...`);
+            addLog(`Rate limit (429) pada ${model}, mencoba ulang dalam ${waitMs / 1000} detik...`);
             await sleep(waitMs);
             continue;
           }
           const errText = await res.text();
-          return { ok: false, message: `HTTP ${res.status}:${errText.slice(0, 120)}` };
+          return { ok: false, message: `HTTP ${res.status}: ${errText.slice(0, 120)}` };
         } catch (err) {
           if (attempt < maxRetries) { await sleep(2000); continue; }
           return { ok: false, message: err.message };
@@ -534,7 +528,9 @@
       }
       if (!hasRel) {
         let ridNum = 1;
-        while (usedIds.has(`rId${ridNum}`)) ridNum++; const rel = relsXml.createElementNS(REL_NS, "Relationship"); rel.setAttribute("Id", `rId${ridNum}`);
+        while (usedIds.has(`rId${ridNum}`)) ridNum++;
+        const rel = relsXml.createElementNS(REL_NS, "Relationship");
+        rel.setAttribute("Id", `rId${ridNum}`);
         rel.setAttribute("Type", COMMENT_REL_TYPE);
         rel.setAttribute("Target", "comments.xml");
         relsXml.documentElement.appendChild(rel);
@@ -576,7 +572,7 @@
         );
 
         const sections = segmentManuscript(paragraphs);
-        addLog(`Terdeteksi ${sections.length} bagian struktur:${sections.map(s => s.name).join(" → ")}`);
+        addLog(`Terdeteksi ${sections.length} bagian struktur: ${sections.map(s => s.name).join(" → ")}`);
 
         const nonRefText = sections.filter(s => s.name !== "References").map(s => s.content).join("\n\n");
         const inTextCites = extractInTextCitations(nonRefText);
@@ -593,12 +589,32 @@
           }
 
           document.getElementById("statusText").innerText =
-            `Menganalisis PARALEL (Reviewer A, B, C) — Bagian ${i + 1}/${sections.length}: ${sec.name}...`;  await Promise.all( REVIEWERS.map(async (r) => { const sysPrompt = r.prompt .replace("{SECTION}", sec.name) .replace("{GUIDELINES}", guidelines); const res = await callGroq(apiKey, r.model, sysPrompt, sectionPayload);  if (res.ok) { const findings = parseTargetedComments(res.text); if (findings.length) { findings.forEach(f => { const pIdx = findTargetParagraphIndex(sec, f.anchor_text \vert{}\vert{} ""); commentsByRev[r.key].push({ pIdx, text: String(f.comment).trim() }); }); addLog(`[${r.key}] ${sec.name}:${findings.length} komentar tepat sasaran ditambahkan`);
+            `Menganalisis PARALEL (Reviewer A, B, C) — Bagian ${i + 1}/${sections.length}: ${sec.name}...`;
+
+          await Promise.all(
+            REVIEWERS.map(async (r) => {
+              const sysPrompt = r.prompt
+                .replace("{SECTION}", sec.name)
+                .replace("{GUIDELINES}", guidelines);
+              const res = await callGroq(apiKey, r.model, sysPrompt, sectionPayload);
+
+              if (res.ok) {
+                const findings = parseTargetedComments(res.text);
+                if (findings.length) {
+                  findings.forEach(f => {
+                    const pIdx = findTargetParagraphIndex(sec, f.anchor_text || "");
+                    commentsByRev[r.key].push({ pIdx, text: String(f.comment).trim() });
+                  });
+                  addLog(`[${r.key}] ${sec.name}: ${findings.length} komentar tepat sasaran ditambahkan`);
                 } else {
-                  addLog(`[${r.key}]${sec.name}: Tidak ada isu khusus (bersih)`);
+                  addLog(`[${r.key}] ${sec.name}: Tidak ada isu khusus (bersih)`);
                 }
               } else {
-                addLog(`[${r.key}]${sec.name}: ERROR — ${res.message}`); }  done++; document.getElementById("progressBar").style.width = `${Math.round((done / totalTasks) * 100)}%`;
+                addLog(`[${r.key}] ${sec.name}: ERROR — ${res.message}`);
+              }
+
+              done++;
+              document.getElementById("progressBar").style.width = `${Math.round((done / totalTasks) * 100)}%`;
             })
           );
 
@@ -613,7 +629,7 @@
           const count = commentsByRev[r.key].length;
           const blob = await buildCommentedDocx(arrayBuffer, commentsByRev[r.key], r.author, r.initials);
           const url = URL.createObjectURL(blob);
-          const outName = `${baseName} -${r.author}.docx`;
+          const outName = `${baseName} - ${r.author}.docx`;
           html += `
             <div class="result-item">
               <h3>${r.author}</h3>
@@ -652,7 +668,7 @@
         const tNodes = c.getElementsByTagNameNS(W_NS, "t");
         let txt = "";
         for (let j = 0; j < tNodes.length; j++) txt += tNodes[j].textContent || "";
-        if (txt.trim()) idToComment[id] = `[${author}]:${txt.trim()}`;
+        if (txt.trim()) idToComment[id] = `[${author}]: ${txt.trim()}`;
       }
 
       const body = dXml.getElementsByTagNameNS(W_NS, "body")[0];
@@ -758,13 +774,28 @@
             "Preserve all accurate citations and original scholarly meaning. " +
             "Output ONLY the revised text with no explanations or quotation marks.";
 
-          const userPrompt = `${contextBlock}TARGET TEXT TO REVISE:\n${orig}\n\nREVIEWER COMMENTS:\n${mergedComments[idx].join("\n")}`; const res = await callGroq(apiKey, "openai/gpt-oss-120b", sysPrompt, userPrompt);  if (res.ok && res.text) { setParagraphText(docXml, p, res.text); matrixRows.push([idx + 1, orig, mergedComments[idx].join(" \vert{} "), res.text]); addLog(`Paragraf #${idx + 1} berhasil direvisi (kontekstual).`);
+          const userPrompt = `${contextBlock}TARGET TEXT TO REVISE:\n${orig}\n\nREVIEWER COMMENTS:\n${mergedComments[idx].join("\n")}`;
+          const res = await callGroq(apiKey, "openai/gpt-oss-120b", sysPrompt, userPrompt);
+
+          if (res.ok && res.text) {
+            setParagraphText(docXml, p, res.text);
+            matrixRows.push([idx + 1, orig, mergedComments[idx].join(" | "), res.text]);
+            addLog(`Paragraf #${idx + 1} berhasil direvisi (kontekstual).`);
           } else {
-            addLog(`Paragraf #${idx + 1} gagal direvisi:${res.message || "kosong"}`);
+            addLog(`Paragraf #${idx + 1} gagal direvisi: ${res.message || "kosong"}`);
           }
 
           done++;
-          document.getElementById("progressBar").style.width = `${Math.round((done / targetIndices.length) * 100)}\%`; if (i < targetIndices.length - 1) await sleep(1000); }  zip.file("word/document.xml", serializer.serializeToString(docXml)); const cleanBlob = await zip.generateAsync({ type: "blob" }); const cleanUrl = URL.createObjectURL(cleanBlob);  const csvContent = matrixRows.map(row => row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+          document.getElementById("progressBar").style.width = `${Math.round((done / targetIndices.length) * 100)}%`;
+          if (i < targetIndices.length - 1) await sleep(1000);
+        }
+
+        zip.file("word/document.xml", serializer.serializeToString(docXml));
+        const cleanBlob = await zip.generateAsync({ type: "blob" });
+        const cleanUrl = URL.createObjectURL(cleanBlob);
+
+        const csvContent = matrixRows.map(row =>
+          row.map(cell => `"${String(cell).replace(/"/g, '""')}"`).join(",")
         ).join("\n");
         const csvBlob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
         const csvUrl = URL.createObjectURL(csvBlob);
